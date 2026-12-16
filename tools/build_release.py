@@ -30,12 +30,19 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from tgimprint import constants as C
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# The shared signing tool, a sibling folder and not part of this repo. Without
+# it there is no signed build, and an unsigned one does not ship.
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "TG Studios Release"))
+import codesign  # noqa: E402
 
 BUILD_ROOT = os.path.join(os.environ.get("LOCALAPPDATA", HERE),
                           "TG Studios Build", "tg-imprint")
@@ -261,12 +268,23 @@ def pack():
          "--channel", CHANNEL,
          "--outputDir", RELEASES,
          "--releaseNotes", release_notes_file(),
+         *codesign.velopack_flags(),
          "--yes"], env=env)
     for name in (velopack_setup_name(), velopack_portable_name(),
                  package_name(), "releases.%s.json" % CHANNEL):
         if not os.path.exists(os.path.join(RELEASES, name)):
             raise SystemExit("vpk did not produce %s. Found: %s"
                              % (name, sorted(os.listdir(RELEASES))))
+
+
+def check_signed():
+    """The Setup, and every program file people get from the portable zip."""
+    setup = os.path.join(RELEASES, velopack_setup_name())
+    codesign.check([setup], need_ours=[setup])
+    with tempfile.TemporaryDirectory() as tmp:
+        with zipfile.ZipFile(os.path.join(RELEASES, velopack_portable_name())) as z:
+            z.extractall(tmp)
+        codesign.check([tmp])
 
 
 def copy_back():
@@ -296,8 +314,11 @@ def main():
     build_executable()
     print("Copying the licence, the readme and the documents")
     copy_payload()
+    print("Signing the program")
+    codesign.sign([BUNDLE])
     print("Velopack")
     pack()
+    check_signed()
     print("Copying the finished artefacts back")
     setup, portable = copy_back()
 

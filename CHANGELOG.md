@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.1, 15 December 2026
+
+- **This version is digitally signed**, so Windows can check that it came from
+  me and that nobody has changed it. The name on the signature is Anthony
+  Gebhard. Nothing else is different.
+
+## 0.3.0
 
 - **The PDF/UA claim is now true, and there is a witness.** A correction: every
   PDF the earlier releases marked as PDF/UA-1 failed veraPDF, the independent
